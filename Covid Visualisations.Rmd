@@ -1,0 +1,148 @@
+---
+title: "Covid Analysis"
+author: "Herzel Mukandi"
+date: "`r Sys.Date()`"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## COVID-19 Analysis
+
+This is an analysis of COVID-19 data. The dataset can be accessed here: <https://data.mendeley.com/datasets/82wn58ry9p/1>.
+
+
+```{r}
+# Load libraries
+if(!require("pacman")) install.packages("pacman")
+pacman::p_load(rio,
+               janitor,
+               magrittr,
+               janitor,
+               ggplot2,
+               unhcrthemes,
+               scales,
+               ggrepel)
+```
+
+
+```{r }
+df <- rio::import("data/Covid_stats_Jan2025.csv")
+```
+
+
+```{r}
+df <- df %>%
+  dplyr::select("Country,Other",
+                "TotalCases",
+                "TotalDeaths",
+                "TotalRecovered",
+                "ActiveCases",
+                "Tot\xffCases/1M pop",
+                "Deaths/1M pop",
+                "TotalTests",
+                "Tests/\n1M pop",
+                "Population",
+                "Continent") %>%
+  dplyr::rename("Country" = "Country,Other",
+                "TotalCasesPerM" = "Tot\xffCases/1M pop",
+                "DeathsPerM" = "Deaths/1M pop",
+                "TestPerM" = "Tests/\n1M pop") %>%
+  dplyr::mutate(across(c(TotalCases,
+                         TotalDeaths,
+                         TotalRecovered,
+                         ActiveCases,
+                         TotalCasesPerM,
+                         DeathsPerM,
+                         TotalTests,
+                         TestPerM,
+                         TestPerM,
+                         Population),
+                       ~ as.numeric(gsub(",", "", dplyr::na_if(.x, "N/A")))
+                       )) %>%
+  dplyr::filter(Country != "Total:")
+```
+
+
+```{r}
+summary(df)
+```
+
+## Which continent has the higest number of cases
+
+```{r}
+a <- df %>%
+  ggplot2::ggplot(aes(x = Continent, y = TotalCases, colour = Continent)) +
+  ggplot2::geom_boxplot() +
+  ggplot2::scale_y_continuous(labels = label_number(scale = 1e-6, suffix = "M")) +
+  ggplot2::coord_cartesian(ylim = c(0, 10000000)) +  # zoom y-axis to 0-10M +
+  unhcrthemes::theme_unhcr() +
+  labs(
+    title = "Distribution of Total COVID Cases by Continent",
+    subtitle = "Boxplot with individual country points overlaid",
+    x = "Continent",
+    y = "Total Cases (Millions)",
+    fill = "Continent",
+    caption = "Note: Outliers with Total Cases > 10M have been removed."
+  ) +
+  theme(
+    panel.background = element_rect(fill = "lightblue"),   # panel behind the data
+    plot.background  = element_rect(fill = "gray95"),      # entire plot area
+    panel.grid.major = element_line(color = "white"),      # major gridlines
+    panel.grid.minor = element_blank()                     # remove minor gridlines
+  )
+
+# Save as PNG
+ggsave(
+  filename = "TotalCases_by_Continent.png",  # name of the file
+  plot = a,                                 # plot object
+  path = "images/",# change to your local folder
+  width = 750 / 72,     # inches = pixels / dpi
+  height = 500 / 72,
+  dpi = 500                                  # resolution
+)
+
+a
+```
+
+## Is there a relationship between population size and the number of cases
+
+
+```{r fig.height=12, fig.width=8}
+b <- df %>%
+  filter(TotalCases <= 50000000, TotalTests <= 10000000) %>%  # remove outliers
+  ggplot2::ggplot(aes(x = TotalTests, y = TotalCases, color = Continent)) +
+  ggplot2::geom_point() +
+  #geom_jitter(width = 0.2, size = 1.5, alpha = 0.7, color = "black") +  # show individual points
+  #geom_smooth(method = "lm", se = TRUE, color = "red", linetype = "dashed") +  # slope line
+  facet_wrap(~ Continent, nrow = 3, ncol = 2) +  # 2 rows, 3 columns
+  scale_y_continuous(labels = scales::label_number(scale = 1e-6, suffix = "M")) +
+  scale_x_continuous(labels = scales::label_number(scale = 1e-6, suffix = "M")) +
+  ggplot2::coord_cartesian(ylim = c(0, 3000000)) +  # zoom y-axis to 0-10M +
+  theme_unhcr() +
+  labs(
+    title = "Population and number of cases",
+    #subtitle = "Points with individual country points overlaid",
+    x = "Total tests",
+    y = "Total Cases (Millions)",
+    fill = "Continent",
+    caption = "Note: Outliers with Total Cases > 10M have been removed."
+  )
+
+# Save as PNG
+ggsave(
+  filename = "Population and number of cases.png",  # name of the file
+  plot = b,                                 # plot object
+  path = "images/",# change to your local folder
+  width = 600 / 72,     # inches = pixels / dpi
+  height = 750 / 72,
+  dpi = 500                                  # resolution
+)
+
+b
+```
+## Reference
+
+Shuvo, Shuvo Kumar Basak (2025), “Global COVID-19 Statistics - Jan-2025”, Mendeley Data, V1, doi: 10.17632/82wn58ry9p.1
